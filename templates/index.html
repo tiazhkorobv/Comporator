@@ -1,6 +1,75 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+  <meta charset="UTF-8">
+  <title>Сравнение Excel</title>    
+  <link rel="stylesheet" href="/static/style.css">
+  <script>
+    async function loadColumns(fileInputId, selectId) {
+      let fileInput = document.getElementById(fileInputId);
+      let select = document.getElementById(selectId);
+      let file = fileInput.files[0];
+      if (!file) return;
+
+      let formData = new FormData();
+      formData.append("file", file);
+
+      let response = await fetch("/get_columns", { method: "POST", body: formData });
+      let data = await response.json();
+
+      select.innerHTML = "";
+      data.columns.forEach(col => {
+        let option = document.createElement("option");
+        option.value = col;
+        option.text = col;
+        select.appendChild(option);
+      });
+    }
+  </script>
+</head>
+<body>
+  <h1>Сравнение Excel файлов</h1>
+  <form action="/compare" method="post" enctype="multipart/form-data">
+    <p>Файл 1: <input type="file" name="file1" id="file1" onchange="loadColumns('file1','col_name')"></p>
+    <p>Файл 2: <input type="file" name="file2" id="file2" onchange="loadColumns('file2','col_value')"></p>
+    <p>Столбец с наименованиями:
+      <select name="col_name" id="col_name"></select>
+    </p>
+    <p>Столбец со значениями:
+      <select name="col_value" id="col_value"></select>
+    </p>
+    <label>
+        <input type="checkbox" name="highlight_red" checked>
+        Подсветка строк с несовпадающими наименованиями.
+        <span class="note" style="color: red;">(красный)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="highlight_yellow" checked>
+        Подсветка строк с совпадающими наименованиями, но с различающимися значениями.
+        <span class="note" style="color: yellow;">(желтый)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="highlight_green" checked>
+        Подсветка строк с совпадающими наименованиями.
+        <span class="note" style="color: green;">(зеленый)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="show_summary" checked>
+        Вывести отчет на отдельном листе. 
+    </label>
+    <p><input type="submit" value="Сравнить"></p>
+  </form>
+</body>
+</html>
+
+
+{% comment %} 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
     <meta charset="UTF-8">
     <title>Сравнить таблицы</title>
     <link rel="stylesheet" href="/static/style.css">
@@ -42,4 +111,4 @@
         </form>
     </div>
 </body>
-</html>
+</html> {% endcomment %}
