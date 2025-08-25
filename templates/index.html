@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Сравнить таблицы</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Поиск отличающихся значений</h2>
+        <form method="post" enctype="multipart/form-data">
+            <h3>Выбрать первый файл:</h3>
+            <input type="file" name="file1" required><br><br>
+
+            <h3>Выбрать второй файл:</h3>
+            <input type="file" name="file2" required><br><br>
+
+            <label>
+        <input type="checkbox" name="highlight_red" checked>
+        Подсветка строк с несовпадающими наименованиями.
+        <span class="note" style="color: red;">(красный)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="highlight_yellow" checked>
+        Подсветка строк с совпадающими наименованиями, но с различающимися значениями.
+        <span class="note" style="color: yellow;">(желтый)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="highlight_green" checked>
+        Подсветка строк с совпадающими наименованиями.
+        <span class="note" style="color: green;">(зеленый)</span>
+    </label>
+
+    <label>
+        <input type="checkbox" name="show_summary" checked>
+        Вывести отчет на отдельном листе. 
+    </label>
+
+            <button type="submit">Сравнить</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,73 @@
+body {
+    font-family: Arial, sans-serif;
+    background: #f7f0f7;
+    color: #333;
+}
+
+.container {
+    width: 600px;
+    margin: 0 auto;
+    padding: 25px;
+    background: #fff;
+    border-radius: 15px;
+    box-shadow: 0 0 15px rgba(200, 100, 150, 0.3);
+    text-align: center;
+}
+
+h2 {
+    color: #9b4d96;
+    margin-bottom: 20px;
+}
+
+
+input[type="file"],
+select {
+    display: block;       /* делает элемент блочным, чтобы работал margin auto */
+    margin: 5px auto 0;   /* сверху 5px, по центру горизонтально */
+    padding: 5px;
+    width: 90%;           /* ширина 90% формы */
+    box-sizing: border-box; /* учитывает padding в ширине */
+    border: #555;
+    border-bottom-style: solid;
+    border-bottom-width: thin;
+}
+
+button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    background: #c86bb0;
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:hover {
+    background: #a74d90;
+}
+
+/* Внутренние отступы формы */
+form {
+    padding: 10px;
+}
+
+form label {
+    display: block;       /* label занимает всю ширину и выравнивается по левому краю */
+    margin-bottom: 8px;   /* вертикальный отступ между чекбоксами */
+    text-align: left;     /* принудительное выравнивание текста по левому краю */
+    padding-left: 5px;    /* небольшой отступ слева */
+    font-size: 12px;
+}
+
+form label input[type="checkbox"] {
+    margin-right: 5px;    /* расстояние между чекбоксом и текстом */
+    vertical-align: middle;
+}
+
+form label .note {
+    display: block;       /* перенос на новую строку */
+    margin-left: 20px;    /* сдвиг вправо для подписи */
+    font-size: 0.9em;
+    color: #555;
+}
