@@ -1,114 +1,122 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <title>Сравнение Excel</title>    
-  <link rel="stylesheet" href="/static/style.css">
+  <meta charset="UTF-8" />
+  <title>Сравнение файлов</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .file-block { margin-bottom: 20px; padding: 15px; border: 1px solid #ccc; border-radius: 8px; }
+    label { display: block; margin: 8px 0; }
+    select, input[type="file"], button { margin-top: 5px; padding: 6px; font-size: 14px; }
+    .note { font-size: 12px; margin-left: 4px; }
+  </style>
   <script>
-    async function loadColumns(fileInputId, selectId) {
-      let fileInput = document.getElementById(fileInputId);
-      let select = document.getElementById(selectId);
-      let file = fileInput.files[0];
+    async function loadColumns(fileInputId, nameSelectId, valueSelectId) {
+      const fileInput = document.getElementById(fileInputId);
+      const nameSelect = document.getElementById(nameSelectId);
+      const valueSelect = document.getElementById(valueSelectId);
+      const file = fileInput.files[0];
       if (!file) return;
 
-      let formData = new FormData();
-      formData.append("file", file);
+      const fd = new FormData();
+      fd.append("file", file);
 
-      let response = await fetch("/get_columns", { method: "POST", body: formData });
-      let data = await response.json();
+      try {
+        const resp = await fetch("/get_columns", { method: "POST", body: fd });
+        const data = await resp.json();
+        const cols = data.columns || [];
 
-      select.innerHTML = "";
-      data.columns.forEach(col => {
-        let option = document.createElement("option");
-        option.value = col;
-        option.text = col;
-        select.appendChild(option);
-      });
+        function fillSelect(sel) {
+          sel.innerHTML = "";
+          if (cols.length === 0) {
+            const opt = document.createElement("option");
+            opt.value = ""; opt.text = "Колонки не найдены";
+            sel.appendChild(opt);
+            return;
+          }
+          cols.forEach((c) => {
+            const opt = document.createElement("option");
+            opt.value = c; opt.text = c;
+            sel.appendChild(opt);
+          });
+        }
+
+        fillSelect(nameSelect);
+        fillSelect(valueSelect);
+        // Предустановим первые два столбца как "имя" и "значение", если есть
+        if (nameSelect.options.length > 0) nameSelect.selectedIndex = 0;
+        if (valueSelect.options.length > 1) valueSelect.selectedIndex = 1;
+
+      } catch (e) {
+        console.error(e);
+        alert("Не удалось прочитать колонки. Проверьте формат файла.");
+      }
     }
   </script>
 </head>
 <body>
-  <h1>Сравнение Excel файлов</h1>
+  <h1>Сравнение Excel/CSV</h1>
+
   <form action="/compare" method="post" enctype="multipart/form-data">
-    <p>Файл 1: <input type="file" name="file1" id="file1" onchange="loadColumns('file1','col_name')"></p>
-    <p>Файл 2: <input type="file" name="file2" id="file2" onchange="loadColumns('file2','col_value')"></p>
-    <p>Столбец с наименованиями:
-      <select name="col_name" id="col_name"></select>
-    </p>
-    <p>Столбец со значениями:
-      <select name="col_value" id="col_value"></select>
-    </p>
-    <label>
+    <!-- Файл 1 -->
+    <div class="file-block">
+      <h3>Файл 1</h3>
+      <label>Выберите файл:
+        <input type="file" name="file1" id="file1" accept=".xlsx,.xls,.csv" required
+               onchange="loadColumns('file1','col_name1','col_value1')">
+      </label>
+      <label>Столбец с наименованиями (файл 1):
+        <select name="col_name1" id="col_name1" required></select>
+      </label>
+      <label>Столбец со значениями (файл 1):
+        <select name="col_value1" id="col_value1" required></select>
+      </label>
+    </div>
+
+    <!-- Файл 2 -->
+    <div class="file-block">
+      <h3>Файл 2</h3>
+      <label>Выберите файл:
+        <input type="file" name="file2" id="file2" accept=".xlsx,.xls,.csv" required
+               onchange="loadColumns('file2','col_name2','col_value2')">
+      </label>
+      <label>Столбец с наименованиями (файл 2):
+        <select name="col_name2" id="col_name2" required></select>
+      </label>
+      <label>Столбец со значениями (файл 2):
+        <select name="col_value2" id="col_value2" required></select>
+      </label>
+    </div>
+
+    <!-- Опции подсветки и отчёта -->
+    <div class="file-block">
+      <h3>Опции</h3>
+      <label>
         <input type="checkbox" name="highlight_red" checked>
-        Подсветка строк с несовпадающими наименованиями.
-        <span class="note" style="color: red;">(красный)</span>
-    </label>
+        Подсветка строк с <strong>несовпадающими наименованиями</strong>.
+        <span class="note" style="color:#c00;">(красный)</span>
+      </label>
 
-    <label>
+      <label>
         <input type="checkbox" name="highlight_yellow" checked>
-        Подсветка строк с совпадающими наименованиями, но с различающимися значениями.
-        <span class="note" style="color: yellow;">(желтый)</span>
-    </label>
+        Подсветка строк с <strong>совпадающими наименованиями</strong>, но с <strong>различающимися значениями</strong>.
+        <span class="note" style="color:#B58900;">(желтый)</span>
+      </label>
 
-    <label>
+      <label>
         <input type="checkbox" name="highlight_green" checked>
-        Подсветка строк с совпадающими наименованиями.
-        <span class="note" style="color: green;">(зеленый)</span>
-    </label>
+        Подсветка строк с <strong>совпадающими наименованиями и значениями</strong>.
+        <span class="note" style="color:#0a0;">(зеленый)</span>
+      </label>
 
-    <label>
+      <label>
         <input type="checkbox" name="show_summary" checked>
-        Вывести отчет на отдельном листе. 
-    </label>
-    <p><input type="submit" value="Сравнить"></p>
+        Вывести отчет на отдельном листе.
+      </label>
+    </div>
+
+    <button type="submit">Сравнить</button>
   </form>
 </body>
 </html>
-
-
-{% comment %} 
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <title>Сравнить таблицы</title>
-    <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-    <div class="container">
-        <h2>Поиск отличающихся значений</h2>
-        <form method="post" enctype="multipart/form-data">
-            <h3>Выбрать первый файл:</h3>
-            <input type="file" name="file1" required><br><br>
-
-            <h3>Выбрать второй файл:</h3>
-            <input type="file" name="file2" required><br><br>
-
-            <label>
-        <input type="checkbox" name="highlight_red" checked>
-        Подсветка строк с несовпадающими наименованиями.
-        <span class="note" style="color: red;">(красный)</span>
-    </label>
-
-    <label>
-        <input type="checkbox" name="highlight_yellow" checked>
-        Подсветка строк с совпадающими наименованиями, но с различающимися значениями.
-        <span class="note" style="color: yellow;">(желтый)</span>
-    </label>
-
-    <label>
-        <input type="checkbox" name="highlight_green" checked>
-        Подсветка строк с совпадающими наименованиями.
-        <span class="note" style="color: green;">(зеленый)</span>
-    </label>
-
-    <label>
-        <input type="checkbox" name="show_summary" checked>
-        Вывести отчет на отдельном листе. 
-    </label>
-
-            <button type="submit">Сравнить</button>
-        </form>
-    </div>
-</body>
-</html> {% endcomment %}
