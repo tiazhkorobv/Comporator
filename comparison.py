@@ -1,166 +1,163 @@
 import os
 import pandas as pd
-from openpyxl import Workbook
-from openpyxl.styles import PatternFill
 from openpyxl import load_workbook
-from openpyxl.worksheet.table import Table, TableStyleInfo
+from openpyxl.styles import PatternFill
 
 
-def compare_files(file1, file2, output_file,
-                  col_name, col_value, highlight_red=True,
-                  highlight_yellow=True,
-                  highlight_green=True,
-                  show_summary=True):
+def _to_number_or_str(x):
+    """Пытаемся сравнивать численно; если не получилось — сравниваем как строки."""
+    if pd.isna(x):
+        return None
     try:
-        df1 = pd.read_excel(file1)
-    except:
-        df1 = pd.read_csv(file1)
+        return float(str(x).replace(" ", "").replace(",", "."))
+    except Exception:
+        return str(x).strip()
 
-    try:
-        df2 = pd.read_excel(file2)
-    except:
-        df2 = pd.read_csv(file2)
-# def compare_files(file1, file2, col_name, col_value):
-#     df1 = pd.read_excel(file1) if file1.endswith(".xlsx") else pd.read_csv(file1)
-#     df2 = pd.read_excel(file2) if file2.endswith(".xlsx") else pd.read_csv(file2)
 
-    # словари для быстрого поиска
-    dict1 = dict(zip(df1[col_name], df1[col_value]))
-    dict2 = dict(zip(df2[col_name], df2[col_value]))
+def compare_files(
+    path1, path2,
+    col_name1, col_value1,
+    col_name2, col_value2,
+    output_file="result.xlsx",
+    highlight_red=True,
+    highlight_yellow=True,
+    highlight_green=True,
+    show_summary=True,
+):
+    # --- Загружаем файлы ---
+    ext1 = os.path.splitext(path1)[1].lower()
+    ext2 = os.path.splitext(path2)[1].lower()
 
-    comparison = []
-    stats = {"Совпадают": 0, "Разные значения": 0, "Только в {file1_name}": 0, "Только в {file2_name}": 0}
+    df1_full = pd.read_excel(path1) if ext1 in [".xls", ".xlsx"] else pd.read_csv(path1, sep=None, engine="python")
+    df2_full = pd.read_excel(path2) if ext2 in [".xls", ".xlsx"] else pd.read_csv(path2, sep=None, engine="python")
 
-    for k, v in dict1.items():
-        if k in dict2:
-            if dict2[k] == v:
-                comparison.append([k, v, dict2[k], "Совпадают"])
-                stats["Совпадают"] += 1
-            else:
-                comparison.append([k, v, dict2[k], "Разные значения"])
-                stats["Разные значения"] += 1
+    file1_name = os.path.basename(path1)
+    file2_name = os.path.basename(path2)
+
+    # --- Проверка колонок ---
+    if col_name1 not in df1_full.columns or col_value1 not in df1_full.columns:
+        raise ValueError("Выбранные столбцы не найдены в файле 1.")
+    if col_name2 not in df2_full.columns or col_value2 not in df2_full.columns:
+        raise ValueError("Выбранные столбцы не найдены в файле 2.")
+
+    df1 = df1_full[[col_name1, col_value1]].copy()
+    df2 = df2_full[[col_name2, col_value2]].copy()
+    df1.columns = ["Наименование", "Значение_файл1"]
+    df2.columns = ["Наименование", "Значение_файл2"]
+
+    df1 = df1[~df1["Наименование"].isna()]
+    df2 = df2[~df2["Наименование"].isna()]
+
+    dict1 = {k: _to_number_or_str(v) for k, v in zip(df1["Наименование"], df1["Значение_файл1"])}
+    dict2 = {k: _to_number_or_str(v) for k, v in zip(df2["Наименование"], df2["Значение_файл2"])}
+
+    # --- Формируем лист "Сравнение" ---
+    all_keys = sorted(set(dict1.keys()) | set(dict2.keys()), key=lambda x: str(x))
+    rows = []
+    stats_count = {"Совпадают": 0, "Разные значения": 0, f"Только в {file1_name}": 0, f"Только в {file2_name}": 0}
+
+    for name in all_keys:
+        v1 = dict1.get(name)
+        v2 = dict2.get(name)
+        out_v1 = next((orig for k, orig in zip(df1["Наименование"], df1_full[col_value1]) if k == name), None)
+        out_v2 = next((orig for k, orig in zip(df2["Наименование"], df2_full[col_value2]) if k == name), None)
+
+        if v1 is None and v2 is not None:
+            status = f"Только в {file2_name}"
+            stats_count[status] += 1
+        elif v2 is None and v1 is not None:
+            status = f"Только в {file1_name}"
+            stats_count[status] += 1
         else:
-            comparison.append([k, v, None, "Только в {file1_name}"])
-            stats["Только в {file1_name}"] += 1
+            if v1 == v2:
+                status = "Совпадают"
+                stats_count[status] += 1
+            else:
+                status = "Разные значения"
+                stats_count[status] += 1
+        rows.append([name, out_v1, out_v2, status])
 
-    for k, v in dict2.items():
-        if k not in dict1:
-            comparison.append([k, None, v, "Только в {file2_name}"])
-            stats["Только в {file2_name}"] += 1
+    df_compare = pd.DataFrame(rows, columns=["Наименование", f"Значение_{file1_name}", f"Значение_{file2_name}", "Статус"])
 
-    # создаем итоговый Excel
-    result_path = "result.xlsx"
-    with pd.ExcelWriter(result_path, engine="openpyxl") as writer:
-        pd.DataFrame(comparison, columns=[col_name, "Значение_{file1_name}", "Значение_{file2_name}", "Статус"]).to_excel(writer, sheet_name="Сравнение", index=False)
-        df1.to_excel(writer, sheet_name="Файл1 - {file1_name}", index=False)
-        df2.to_excel(writer, sheet_name="Файл2 - {file2_name}", index=False)
-        pd.DataFrame(list(stats.items()), columns=["Метрика", "Количество"]).to_excel(writer, sheet_name="Статистика", index=False)
+    # --- Статистика ---
+    def _to_num_series(series): return pd.to_numeric(series, errors="coerce")
+    total1 = _to_num_series(df_compare[f"Значение_{file1_name}"]).sum(skipna=True)
+    total2 = _to_num_series(df_compare[f"Значение_{file2_name}"]).sum(skipna=True)
+    diff_total = total2 - total1
 
-    # дорабатываем оформление через openpyxl
-    wb = load_workbook(result_path)
+    df_stats = pd.DataFrame([
+        ["Совпадают", stats_count["Совпадают"]],
+        ["Разные значения", stats_count["Разные значения"]],
+        [f"Только в {file1_name}", stats_count[f"Только в {file1_name}"]],
+        [f"Только в {file2_name}", stats_count[f"Только в {file2_name}"]],
+        ["Итого по файл 1", total1],
+        ["Итого по файл 2", total2],
+        ["Разница (ф2 - ф1)", diff_total],
+    ], columns=["Метрика", "Значение"])
 
-    def mark_sheet(sheet_name, dictA, dictB, other_file):
+    # --- Запись листов ---
+    with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
+        df_compare.to_excel(writer, sheet_name="Сравнение", index=False)
+        df1_full.to_excel(writer, sheet_name=f"Файл1 - {file1_name}", index=False)
+        df2_full.to_excel(writer, sheet_name=f"Файл2 - {file2_name}", index=False)
+        if show_summary:
+            df_stats.to_excel(writer, sheet_name="Статистика", index=False)
+
+    # --- Подсветка построчно ---
+    wb = load_workbook(output_file)
+    ws_cmp = wb["Сравнение"]
+
+    fill_green = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+    fill_yellow = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
+    fill_red = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+
+    for row in ws_cmp.iter_rows(min_row=2, max_row=ws_cmp.max_row, min_col=1, max_col=4):
+        status_cell = row[3]  # колонка D = Статус
+        if highlight_green and status_cell.value == "Совпадают":
+            for cell in row:
+                cell.fill = fill_green
+        elif highlight_yellow and status_cell.value == "Разные значения":
+            for cell in row:
+                cell.fill = fill_yellow
+        elif highlight_red and (status_cell.value.startswith(f"Только в {file1_name}") or
+                               status_cell.value.startswith(f"Только в {file2_name}")):
+            for cell in row:
+                cell.fill = fill_red
+
+    # --- Листы Файл1 и Файл2 ---
+    def mark_sheet(sheet_name, other_dict, other_filename):
         ws = wb[sheet_name]
         ws.insert_cols(1)
         ws.cell(row=1, column=1, value="Статус")
-
-        for row in range(2, ws.max_row + 1):
-            key = ws.cell(row=row, column=2).value
-            value = ws.cell(row=row, column=3).value
-            if key in dictB:
-                if dictB[key] == value:
-                    status = f"Имеется в {other_file}"
+        for r in range(2, ws.max_row + 1):
+            key = ws.cell(r, 2).value
+            val = _to_number_or_str(ws.cell(r, 3).value)
+            if key in other_dict:
+                if _to_number_or_str(other_dict[key]) == val:
+                    status = f"Имеется в {other_filename}"
                 else:
-                    status = f"Имеется в {other_file}, но с другим значением"
+                    status = f"Имеется в {other_filename}, но с другим значением"
             else:
-                status = f"Не имеется в {other_file}"
-            ws.cell(row=row, column=1, value=status)
+                status = f"Не имеется в {other_filename}"
+            ws.cell(r, 1, value=status)
+
+        for row in ws.iter_rows(min_row=2, max_row=ws.max_row, min_col=1, max_col=ws.max_column):
+            status_cell = row[0]
+            if highlight_green and "Имеется в" in status_cell.value and "другим значением" not in status_cell.value:
+                for cell in row:
+                    cell.fill = fill_green
+            elif highlight_yellow and "другим значением" in status_cell.value:
+                for cell in row:
+                    cell.fill = fill_yellow
+            elif highlight_red and "Не имеется" in status_cell.value:
+                for cell in row:
+                    cell.fill = fill_red
 
         ws.auto_filter.ref = ws.dimensions
+        ws.freeze_panes = "B2"
 
-        green = PatternFill(start_color="C6EFCE", fill_type="solid")
-        red = PatternFill(start_color="FFC7CE", fill_type="solid")
-        yellow = PatternFill(start_color="FFEB9C", fill_type="solid")
+    mark_sheet(f"Файл1 - {file1_name}", dict2, file2_name)
+    mark_sheet(f"Файл2 - {file2_name}", dict1, file1_name)
 
-        for row in range(2, ws.max_row + 1):
-            cell = ws.cell(row=row, column=1)
-            if "Имеется" in cell.value and "другим" not in cell.value:
-                cell.fill = green
-            elif "Не имеется" in cell.value:
-                cell.fill = red
-            elif "другим значением" in cell.value:
-                cell.fill = yellow
-
-    mark_sheet("Файл1 - {file1_name}", dict1, dict2, "Файл2 - {file2_name}")
-    mark_sheet("Файл2 - {file1_name}", dict2, dict1, "Файл1 - {file1_name}")
-
-    wb.save(result_path)
-    return result_path
-
-
-
-
-#     df1.columns = ["Имя", "Сумма"]
-#     df2.columns = ["Имя", "Сумма"]
-
-#     dict1 = dict(zip(df1["Имя"], df1["Сумма"]))
-#     dict2 = dict(zip(df2["Имя"], df2["Сумма"]))
-
-#     all_names = sorted(set(dict1.keys()) | set(dict2.keys()),
-#                        key=lambda x: str(x))
-
-#     file1_name = os.path.basename(file1)
-#     file2_name = os.path.basename(file2)
-
-#     wb = Workbook()
-#     ws = wb.active
-#     ws.title = "Сравнение"
-
-#     ws.append([
-#         "п/п",
-#         f"Наименование (как в {file1_name})",
-#         f"Наименование (как в {file2_name})",
-#         f"Значение (как в {file1_name})",
-#         f"Значение (как в {file2_name})",
-#         "Разница"
-#     ])
-
-#     green_fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
-#     yellow_fill = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
-#     red_fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
-
-#     row_num = 1
-#     for i, name in enumerate(all_names, start=1):
-#         val1 = dict1.get(name, "")
-#         val2 = dict2.get(name, "")
-
-#         diff = ""
-#         if val1 != "" and val2 != "":
-#             try:
-#                 diff = float(val1) - float(val2)
-#             except:
-#                 diff = f"{val1} | {val2}"
-
-#         ws.append([i, name if val1 != "" else "", name if val2 != "" else "", val1, val2, diff])
-
-#         row_num += 1
-#         cells = ws[row_num]
-
-#         if val1 != "" and val2 != "":
-#             if val1 == val2 and highlight_green:
-#                 for c in cells: c.fill = green_fill
-#             elif val1 != val2 and highlight_yellow:
-#                 for c in cells: c.fill = yellow_fill
-#         else:
-#             if highlight_red:
-#                 for c in cells: c.fill = red_fill
-
-#     if show_summary:
-#         ws2 = wb.create_sheet("Статистика")
-#         ws2.append(["Критерий", "Количество"])
-#         ws2.append(["Значения совпали", sum(1 for n in all_names if dict1.get(n) == dict2.get(n) and dict1.get(n) != "")])
-#         ws2.append(["Имеются только в {file1_name}", sum(1 for n in all_names if n in dict1 and n not in dict2)])
-#         ws2.append(["Имеются только в {file2_name}", sum(1 for n in all_names if n in dict2 and n not in dict1)])
-#         ws2.append(["Имеются в обоих файлах, но с разными значениями", sum(1 for n in all_names if n in dict1 and n in dict2 and dict1[n] != dict2[n])])
-
-#     wb.save(output_file)
+    wb.save(output_file)
+    return output_file
