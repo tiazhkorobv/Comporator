@@ -73,8 +73,9 @@ def compare():
     highlight_red = "highlight_red" in request.form
     highlight_yellow = "highlight_yellow" in request.form
     highlight_green = "highlight_green" in request.form
+    unmerge_cells = "unmerge_cells" in request.form
+    autosize_columns = "autosize_columns" in request.form
     show_summary = "show_summary" in request.form
-
     # Сохраняем загруженные файлы
     path1 = os.path.join(UPLOAD_FOLDER, file1.filename)
     path2 = os.path.join(UPLOAD_FOLDER, file2.filename)
@@ -92,9 +93,10 @@ def compare():
         highlight_red=highlight_red,
         highlight_yellow=highlight_yellow,
         highlight_green=highlight_green,
-        show_summary=show_summary
+        show_summary=show_summary,
+        unmerge_cells=unmerge_cells,
+        autosize_columns=autosize_columns,
     )
-
     return send_file(result_path, as_attachment=True)
 
 

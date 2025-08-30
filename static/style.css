@@ -71,3 +71,50 @@ form label .note {
     font-size: 0.9em;
     color: #555;
 }
+/* контейнер ряда: ровно 3 элемента в строке, без растягивания */
+.file-block .checkbox-row {
+  display: flex;
+  flex-wrap: nowrap;            /* не переносим элементы на новую строку */
+  justify-content: space-between; /* равномерно распределить пространство */
+  gap: 18px;                    /* промежуток между чекбоксами */
+  margin: 8px 0 12px;
+}
+
+/* каждый label внутри ряда — горизонтальный флекс, не растягивается по ширине */
+.file-block .checkbox-row > label {
+  display: flex;                /* иконка + текст на одной линии */
+  align-items: center;          /* вертикальное выравнивание */
+  gap: 8px;                     /* расстояние между чекбоксом и текстом */
+  flex: 0 0 32%;                /* фиксированная базовая ширина — три колонки (≈32% каждая) */
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  white-space: normal;          /* позволить перенос слов внутри label */
+  text-align: left;
+  font-size: 13px;
+}
+
+/* иконка (чекбокс) чуть ближе к тексту */
+.file-block .checkbox-row > label input[type="checkbox"] {
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+}
+
+/* подпись-нотация внутри label: выводим подстрочно (если нужно на новой строке) */
+.file-block .checkbox-row > label .note {
+  display: block;
+  margin-top: 4px;
+  margin-left: 0;
+  font-size: 0.85em;
+  color: #666;
+}
+
+/* адаптация на узких экранах: если 600px контейнера не хватает, позволяем перенос */
+@media (max-width: 640px) {
+  .file-block .checkbox-row {
+    flex-wrap: wrap;
+  }
+  .file-block .checkbox-row > label {
+    flex: 0 0 100%;
+  }
+}

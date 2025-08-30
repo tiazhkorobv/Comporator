@@ -23,6 +23,8 @@ def compare_files(
     highlight_yellow=True,
     highlight_green=True,
     show_summary=True,
+    unmerge_cells=True,
+    autosize_columns=True
 ):
     # --- Загружаем файлы ---
     ext1 = os.path.splitext(path1)[1].lower()
@@ -155,7 +157,32 @@ def compare_files(
 
         ws.auto_filter.ref = ws.dimensions
         ws.freeze_panes = "B2"
+    
+      # --- Новые функции ---
+    if unmerge_cells:
+        for ws in wb.worksheets:
+            merged_ranges = list(ws.merged_cells.ranges)
+            for merged_range in merged_ranges:
+                top_left_value = ws[merged_range.coord.split(":")[0]].value
+                ws.unmerge_cells(str(merged_range))
+                for row in ws[merged_range.coord]:
+                    for cell in row:
+                        cell.value = top_left_value
 
+    if autosize_columns:
+        for ws in wb.worksheets:
+            for col in ws.columns:
+                max_length = 0
+                col_letter = col[0].column_letter
+                for cell in col:
+                    try:
+                        if cell.value:
+                            max_length = max(max_length, len(str(cell.value)))
+                    except:
+                        pass
+                adjusted_width = max_length + 2
+                ws.column_dimensions[col_letter].width = adjusted_width
+    
     mark_sheet(f"Файл1 - {file1_name}", dict2, file2_name)
     mark_sheet(f"Файл2 - {file2_name}", dict1, file1_name)
 
